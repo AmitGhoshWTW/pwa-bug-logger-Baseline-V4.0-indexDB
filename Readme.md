@@ -1,719 +1,595 @@
-# 🐛 Bug Logging Tool (BLT)
+# BLT — Bug Logging Tool
 
-> Enterprise-grade Progressive Web Application for bug reporting with offline-first architecture, role-based access control, and intelligent log collection.
+> Enterprise Progressive Web Application for standardised bug reporting with offline-first capability, cross-browser sync, and zero-friction JIRA integration.
 
+---
 
-## 📋 Table of Contents
+## Table of Contents
 
 - [Overview](#overview)
-- [Key Features](#key-features)
 - [Architecture](#architecture)
 - [Tech Stack](#tech-stack)
-- [Prerequisites](#prerequisites)
-- [Installation](#installation)
-- [Configuration](#configuration)
-- [Usage](#usage)
-- [Role-Based Access Control](#role-based-access-control)
-- [Desktop Application](#desktop-application)
-- [Background Agent](#background-agent)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [BLT Agent](#blt-agent)
+- [Authentication & RBAC](#authentication--rbac)
+- [Sync Engine](#sync-engine)
+- [PWA Version Update System](#pwa-version-update-system)
+- [JIRA Integration](#jira-integration)
 - [Deployment](#deployment)
-- [API Documentation](#api-documentation)
+- [Environment Variables](#environment-variables)
+- [Scripts Reference](#scripts-reference)
 - [Troubleshooting](#troubleshooting)
-- [Contributing](#contributing)
-- [License](#license)
 
 ---
 
-## 🎯 Overview
+## Overview
 
-**Bug Logging Tool (BLT)** is a comprehensive enterprise solution for capturing, managing, and tracking software bugs and issues. Built with modern web technologies, BLT provides a seamless experience across web, desktop, and offline environments.
+BLT is an offline-first Progressive Web Application targeting 5,000+ enterprise users. It enables standardised bug reporting with screenshot capture, log file collection, and direct JIRA export — all working seamlessly without a network connection.
 
-### Why BLT?
+**Key capabilities:**
 
-- **🌐 Works Everywhere**: Web, desktop, and offline - one codebase
-- **🔒 Enterprise Security**: Azure AD SSO with role-based access control
-- **📱 Offline-First**: Full functionality without internet connection
-- **🤖 Intelligent Logging**: Automatic log file collection from multiple sources
-- **🎨 Rich Capture**: Screenshot annotation and carousel viewer
-- **📊 Template System**: Pre-built templates for common bug scenarios
-- **🔄 Real-Time Sync**: Seamless data synchronization across devices
-- **🖥️ Dual Mode**: PWA for web + Electron for desktop with native features
+- Works fully offline — reports, screenshots, and log files persist locally via IndexedDB
+- Cross-browser sync on the same workstation — Chrome and Edge share data via the BLT Agent
+- Azure AD SSO with four RBAC roles
+- One-click JIRA export with attachments
+- Electron desktop app support
+- Robust PWA version update system with auto cache busting
 
 ---
 
-## ✨ Key Features
+## Architecture
 
-### Core Functionality
+```
+┌─────────────────────────────────────────────────────┐
+│                  User Workstation (VPN)              │
+│                                                      │
+│  ┌──────────────┐        ┌──────────────────────┐   │
+│  │  Chrome PWA  │◄──────►│                      │   │
+│  └──────────────┘  sync  │    BLT Agent         │   │
+│                   10s    │    .NET 9             │   │
+│  ┌──────────────┐        │    Windows Service    │   │
+│  │   Edge PWA   │◄──────►│    localhost:42080    │   │
+│  └──────────────┘        │    SQLite sync.db     │   │
+│                          └──────────┬───────────┘   │
+└─────────────────────────────────────┼───────────────┘
+                                      │ HTTPS (VPN)
+              ┌───────────────────────▼───────────────┐
+              │           Azure (Corporate VPN)        │
+              │                                        │
+              │  ┌─────────────┐  ┌─────────────────┐ │
+              │  │  React PWA  │  │  BLT JIRA Svc   │ │
+              │  │  App Svc    │  │  .NET 10         │ │
+              │  │  (static)   │  │  App Service     │ │
+              │  └─────────────┘  └────────┬────────┘ │
+              │                            │           │
+              │  ┌─────────────┐           │           │
+              │  │  Azure AD   │           │           │
+              │  │  SSO / MSAL │      JIRA Cloud       │
+              │  └─────────────┘           │           │
+              └────────────────────────────┴───────────┘
+```
 
-#### 🎯 **Bug Reporting**
-- Comprehensive form with dynamic fields
-- Category-based triage system
-- Supervisor tracking
-- Template-driven workflows
-- Azure AD user integration (auto-populate reporter info)
+**Data flow:**
 
-#### 📸 **Screenshot Management**
-- **Multiple Capture Methods**:
-  - Browser-based screen capture
-  - Electron native screen picker
-  - Custom capture area selection
-- **Advanced Annotation**:
-  - Draw on screenshots
-  - Highlight issues
-  - Save annotated versions
-- **Gallery View**:
-  - Thumbnail previews
-  - Full-screen carousel
-  - Navigation controls
-
-#### 📄 **Log File Collection**
-- **Three Collection Methods**:
-  1. **Backend Service**: Direct file upload from servers
-  2. **Background Agent**: Automatic collection from localhost
-  3. **Electron Desktop**: Native file system access
-- **Features**:
-  - Preview log files in-app
-  - Download functionality
-  - Automatic file detection
-  - Size and format display
-  - Auto-collected indicator
-
-#### 📋 **Template System**
-Built-in templates for common scenarios:
-1. **Pega Web Application** - Portal/UI issues
-2. **Pega Backend Service** - API/service errors
-3. **Database Query Issue** - SQL/database problems
-4. **API Integration Problem** - External API issues
-5. **User Access/Permission Issue** - Authentication/authorization
-
-Each template includes:
-- Pre-configured fields
-- Conditional logic
-- Troubleshooting checklists
-- Auto-category assignment
-- Guided workflows
-
-### Enterprise Features
-
-#### 🔐 **Authentication & Authorization**
-- **Azure AD Single Sign-On (SSO)**:
-  - Enterprise-grade authentication
-  - No password management
-  - Multi-tenant support
-  - Token-based security
-- **Role-Based Access Control (RBAC)**:
-  - **User**: Create and view own reports
-  - **PowerUser**: Export, delete reports
-  - **ITSupport**: View all users' reports, IT tools
-  - **Admin**: Full access, system management
-
-#### 🔄 **Offline-First Architecture**
-- **Full Offline Functionality**:
-  - Create reports offline
-  - Capture screenshots offline
-  - Attach log files offline
-  - View queue offline
-- **Smart Synchronization**:
-  - Automatic sync when online
-  - Conflict resolution
-  - Background sync
-  - Sync status indicators
-- **Service Worker**:
-  - Aggressive caching
-  - Offline-first strategy
-  - Auto-update mechanism
-  - Network-first for APIs
-
-#### 🖥️ **Desktop Application (Electron)**
-- **Native Features**:
-  - System tray integration
-  - Native screen capture
-  - File system access
-  - Custom title bar
-  - Zoom controls (Ctrl +/-)
-  - Window management
-- **Shared Database**:
-  - Same CouchDB as web app
-  - Seamless data access
-  - Cross-platform compatibility
-
-#### 🤖 **Background Agent**
-- **Automatic Log Collection**:
-  - Runs on localhost:42080
-  - Monitors specified directories
-  - Auto-detects log files
-  - Attaches to reports automatically
-- **Easy Installation**:
-  - Guided setup wizard
-  - One-click installer
-  - Status monitoring
-  - Auto-start configuration
-
-### User Experience
-
-#### 🎨 **Modern UI/UX**
-- Clean, intuitive interface
-- Responsive design (mobile-friendly)
-- Dark mode compatible
-- Accessibility features
-- Toast notifications
-- Loading states
-- Error handling
-
-#### 📊 **Queue Management**
-- **Advanced Table View**:
-  - Sortable columns
-  - Checkbox selection
-  - Status indicators (synced/pending)
-  - Thumbnail previews
-  - Inline actions
-- **Bulk Operations**:
-  - Select multiple reports
-  - Sync to JIRA
-  - Export to JSON
-- **Filtering** (IT/Admin):
-  - My Reports
-  - All Reports
-  - Search functionality
-
-#### 🔔 **Real-Time Updates**
-- Event-driven architecture
-- Cross-tab communication
-- Auto-refresh on changes
-- Sync notifications
-- Update alerts
-
-### Integration
-
-#### 🔗 **JIRA Integration**
-- Bulk sync to JIRA
-- Status tracking
-- Automatic ticket creation
-- Attachment upload
-- Bidirectional sync
-
-#### 🗄️ **Database (PouchDB/CouchDB)**
-- **PouchDB** (Client-side):
-  - IndexedDB storage
-  - Offline support
-  - Attachment handling
-- **CouchDB** (Server-side):
-  - Multi-master replication
-  - CORS enabled
-  - Authentication
-  - Change feed
+- React PWA ↔ Dexie.js (IndexedDB) — offline-first local storage
+- Dexie.js ↔ BLT Agent SQLite — cross-browser delta sync every 10 seconds
+- BLT Agent → BLT JIRA Service → JIRA Cloud — report export with attachments
+- No JIRA credentials stored on workstations
 
 ---
 
-## 🏗️ Architecture
+## Tech Stack
 
-### High-Level Architecture
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, Vite 5, Tailwind CSS |
+| Offline storage | Dexie.js (IndexedDB) |
+| Auth | Azure AD, MSAL React 3.x |
+| Desktop | Electron |
+| Agent | .NET 9, ASP.NET Core, EF Core, SQLite |
+| JIRA Service | .NET Core 10, Azure App Service |
+| Hosting | Azure App Service (Linux/Windows) |
+| Identity | Azure AD, OAuth 2.0 |
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Client Layer                             │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│  ┌──────────────────┐         ┌──────────────────┐              │
-│  │   Web Browser    │         │  Electron App    │              │
-│  │   (PWA + React)  │         │  (Desktop)       │              │
-│  └────────┬─────────┘         └────────┬─────────┘              │
-│           │                            │                        │
-│           └────────────┬───────────────┘                        │
-│                        │                                        │
-│           ┌────────────▼────────────┐                           │
-│           │   Service Worker        │                           │
-│           │   (Caching & Offline)   │                           │
-│           └────────────┬────────────┘                           │
-│                        │                                        │
-└────────────────────────┼─────────────────────────────────────── ┘
-                         │
-┌────────────────────────▼─────────────────────────────────────── ┐
-│                   Local Storage Layer                           │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                 │
-│  ┌──────────────────────────────────────────────────────┐       │
-│  │            PouchDB (IndexedDB)                       │       │
-│  │  • Reports, Screenshots, Log Files                   │       │
-│  │  • Offline-first storage                             │       │
-│  │  • Attachment management                             │       │
-│  └──────────────────┬───────────────────────────────────┘       │
-│                     │                                           │
-│                     │ Sync                                      │
-│                     │                                           │
-└─────────────────────┼───────────────────────────────────────────┘
-                      │
-┌─────────────────────▼─────────────────────────────────────────── ┐
-│                   Server Layer                                   │
-├──────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐            │
-│  │   CouchDB    │  │  Azure AD    │  │ Background   │            │
-│  │  Database    │  │  (SSO/Auth)  │  │   Agent      │            │
-│  └──────────────┘  └──────────────┘  └──────────────┘            │
-│                                                                  │
-│  ┌──────────────┐  ┌──────────────┐                              │
-│  │  JIRA API    │  │  Backend     │                              │
-│  │ Integration  │  │  Service     │                              │
-│  └──────────────┘  └──────────────┘                              │
-│                                                                  │
-└──────────────────────────────────────────────────────────────────┘
-```
+---
 
-### Component Architecture
+## Project Structure
 
 ```
-src/
-├── components/           # React components
-│   ├── AccessDenied.jsx    # RBAC access denied page
-│   ├── CaptureArea.jsx     # Screenshot capture controls
-│   ├── DesktopAppBanner.jsx # Desktop app promotion
-│   ├── Login.jsx           # Azure AD login
-│   ├── QueueView.jsx       # Report queue + RBAC features
-│   ├── ReporterForm.jsx    # Bug report form
-│   ├── ScreenshotManager.jsx # Screenshot management
-│   ├── ScreenshotPlaceholder.jsx # Preview component
-│   ├── SyncIndicator.jsx   # Sync status display
-│   ├── TemplateSelector.jsx # Template picker
-│   ├── UpdateNotification.jsx # PWA update alerts
-│   ├── UserProfile.jsx     # User dropdown menu
-│   └── ZoomControls.jsx    # Desktop zoom (Ctrl +/-)
+blt-pwa/
+├── public/
+│   ├── sw.js                  # Service Worker — cache strategy + update detection
+│   ├── version.json           # Build manifest — version, buildId, forceReload flag
+│   ├── manifest.json          # PWA manifest
+│   └── icons/                 # App icons
 │
-├── config/              # Configuration
-│   └── authConfig.js      # Azure AD MSAL config
+├── scripts/
+│   └── generate-version.cjs   # Auto-increments version + writes version.json
 │
-├── contexts/            # React contexts
-│   └── AuthContext.jsx    # Authentication context
+├── src/
+│   ├── components/
+│   │   ├── UpdateNotification.jsx   # Update banner with forceReload countdown
+│   │   ├── ReporterForm.jsx         # Bug report form with dynamic templates
+│   │   ├── QueueView.jsx            # Report queue with RBAC visibility
+│   │   ├── ScreenshotManager.jsx    # Screenshot capture + annotation
+│   │   ├── SyncIndicator.jsx        # Live sync status badge
+│   │   └── ...
+│   │
+│   ├── services/
+│   │   ├── versionManager.js    # version.json polling, forceReload, applyUpdate
+│   │   ├── updateManager.js     # Service Worker lifecycle management
+│   │   ├── syncManager.js       # Push/pull delta sync to BLT Agent
+│   │   ├── backendClient.js     # Log collection via BLT Agent (port 42080)
+│   │   ├── pouchdbService.js    # Dexie.js database layer
+│   │   └── jiraService.js       # JIRA export via centralised service
+│   │
+│   ├── hooks/
+│   │   ├── useAuth.js           # Azure AD auth state
+│   │   └── useSyncStatus.js     # Live sync status hook
+│   │
+│   ├── contexts/
+│   │   └── AuthContext.jsx      # MSAL provider + role extraction
+│   │
+│   ├── config/
+│   │   └── authConfig.js        # MSAL configuration
+│   │
+│   ├── App.jsx                  # Root component + RBAC gate
+│   └── main.jsx                 # App initialisation + SW registration
 │
-├── hooks/               # Custom React hooks
-│   └── useAuth.js         # Authentication hook
+├── electron/
+│   ├── main.cjs                 # Electron main process
+│   └── preload.cjs              # Preload script
 │
-├── services/            # Business logic
-│   ├── captureService.js  # Screenshot capture
-│   ├── jiraService.js     # JIRA integration
-│   ├── pouchdbService.js  # Database operations
-│   ├── syncManager.js     # Sync orchestration
-│   └── systemLogger.js    # System logging
-│
-├── utils/               # Utilities
-│   ├── eventBus.js        # Event communication
-│   └── templateHelpers.js # Template utilities
-│
-├── electron/            # Electron (desktop app)
-│   ├── main.js            # Main process
-│   ├── preload.js         # Preload script
-│   └── build/             # Desktop build files
-│
-└── public/              # Static assets
-    ├── sw.js              # Service Worker
-    ├── manifest.json      # PWA manifest
-    └── icons/             # App icons
+├── jira-sync/                   # BLT JIRA Service (Node.js, to be rewritten .NET 10)
+├── vite.config.js               # Build config + SW injection plugin
+├── package.json                 # Dependencies + build scripts
+└── Install-BLTAgent.ps1         # BLT Agent installer (PowerShell, run as Admin)
 ```
 
 ---
 
-## 🛠️ Tech Stack
+## Getting Started
 
-### Frontend
-- **React 18.2.0** - UI framework
-- **Vite 5.4.11** - Build tool and dev server
-- **@azure/msal-react 2.1.0** - Azure AD authentication
-- **@azure/msal-browser 3.27.0** - MSAL browser library
+### Prerequisites
 
-### Storage & Sync
-- **PouchDB 9.0.0** - Local database (IndexedDB)
-- **CouchDB 3.x** - Remote database with replication
+- Node.js 20 LTS
+- .NET 9 SDK (for BLT Agent)
+- Windows 10/11 workstation (for Agent install)
+- Azure AD tenant with app registration
 
-### Desktop
-- **Electron 28.x** - Desktop application framework
-- **electron-builder** - Desktop app packaging
-
-### PWA
-- **Workbox** (via Vite PWA) - Service Worker tooling
-- **vite-plugin-pwa** - PWA plugin for Vite
-
-### Development
-- **ESLint** - Code linting
-- **Prettier** - Code formatting
-- **Git** - Version control
-
----
-
-## 📋 Prerequisites
-
-Before you begin, ensure you have the following installed:
-
-### Required
-- **Node.js** >= 18.0.0 ([Download](https://nodejs.org/))
-- **npm** >= 9.0.0 (comes with Node.js)
-- **Git** ([Download](https://git-scm.com/))
-
-### Optional (for full functionality)
-- **CouchDB 3.x** - For remote sync ([Download](https://couchdb.apache.org/))
-- **Azure AD Tenant** - For SSO authentication ([Setup Guide](https://azure.microsoft.com/en-us/services/active-directory/))
-- **JIRA Account** - For issue tracking integration
-
-### System Requirements
-- **OS**: Windows 10+, macOS 10.14+, or Linux
-- **RAM**: Minimum 4GB
-- **Disk Space**: 500MB free space
-- **Browser**: Chrome 90+, Firefox 88+, Edge 90+, Safari 14+
-
----
-
-## 🚀 Installation
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/your-org/bug-logging-tool.git
-cd bug-logging-tool
-```
-
-### 2. Install Dependencies
+### Install dependencies
 
 ```bash
 npm install
 ```
 
-### 3. Install Desktop Dependencies (Optional)
+### Run in development
 
 ```bash
-# For Electron desktop app
-npm install electron electron-builder --save-dev
-```
-
-### 4. Verify Installation
-
-```bash
-# Check Node.js version
-node --version  # Should be >= 18.0.0
-
-# Check npm version
-npm --version   # Should be >= 9.0.0
-
-# List installed packages
-npm list --depth=0
-```
-
----
-
-## ⚙️ Configuration
-
-### 1. Environment Variables
-
-Create a `.env` file in the project root:
-
-```bash
-# Azure AD Configuration (Required for SSO)
-VITE_AZURE_AD_CLIENT_ID=your-client-id-here
-VITE_AZURE_AD_TENANT_ID=your-tenant-id-here
-VITE_AZURE_AD_REDIRECT_URI=http://localhost:3000
-
-# CouchDB Configuration (Optional - for remote sync)
-VITE_COUCHDB_URL=http://localhost:5984
-VITE_COUCHDB_USERNAME=admin
-VITE_COUCHDB_PASSWORD=password
-VITE_COUCHDB_DB_NAME=blt_reports
-
-# JIRA Configuration (Optional - for integration)
-VITE_JIRA_URL=https://your-company.atlassian.net
-VITE_JIRA_PROJECT_KEY=BUG
-VITE_JIRA_API_TOKEN=your-api-token-here
-
-# Background Agent (Optional - for auto log collection)
-VITE_AGENT_URL=http://localhost:42080
-VITE_AGENT_ENABLED=true
-
-# Application Configuration
-VITE_APP_VERSION=2.0.1
-VITE_APP_NAME=Bug Logging Tool
-```
-
-### 2. Azure AD Setup
-
-#### Step 1: Create App Registration
-
-1. Go to [Azure Portal](https://portal.azure.com)
-2. Navigate to **Azure Active Directory** > **App registrations**
-3. Click **New registration**
-4. Fill in details:
-   - **Name**: Bug Logging Tool (BLT)
-   - **Supported account types**: Accounts in this organizational directory only
-   - **Redirect URI**: 
-     - Platform: Single-page application (SPA)
-     - URI: `http://localhost:3000`
-5. Click **Register**
-6. Copy **Application (client) ID** → Use as `VITE_AZURE_AD_CLIENT_ID`
-7. Copy **Directory (tenant) ID** → Use as `VITE_AZURE_AD_TENANT_ID`
-
-#### Step 2: Configure API Permissions
-
-1. Go to **API permissions**
-2. Click **Add a permission**
-3. Select **Microsoft Graph**
-4. Select **Delegated permissions**
-5. Add these permissions:
-   - `User.Read`
-   - `profile`
-   - `openid`
-   - `email`
-6. Click **Add permissions**
-7. Click **Grant admin consent** (if you have admin rights)
-
-#### Step 3: Configure Authentication
-
-1. Go to **Authentication**
-2. Under **Implicit grant and hybrid flows**, enable:
-   - ✅ Access tokens
-   - ✅ ID tokens
-3. Under **Advanced settings**:
-   - Allow public client flows: **No**
-4. Click **Save**
-
-#### Step 4: Create App Roles (for RBAC)
-
-1. Go to **App roles**
-2. Click **Create app role**
-
-**Create 4 roles:**
-
-**Role 1: User**
-```
-Display name: User
-Allowed member types: Users/Groups
-Value: User
-Description: Standard user who can create and view their own bug reports
-```
-
-**Role 2: PowerUser**
-```
-Display name: PowerUser
-Allowed member types: Users/Groups
-Value: PowerUser
-Description: Power user with additional features like bulk operations and advanced search
-```
-
-**Role 3: ITSupport**
-```
-Display name: ITSupport
-Allowed member types: Users/Groups
-Value: ITSupport
-Description: IT support staff who can view and manage all bug reports
-```
-
-**Role 4: Admin**
-```
-Display name: Admin
-Allowed member types: Users/Groups
-Value: Admin
-Description: Administrator with full access to all features and settings
-```
-
-#### Step 5: Assign Users to Roles
-
-1. Go to **Enterprise applications**
-2. Find "Bug Logging Tool (BLT)"
-3. Click **Users and groups**
-4. Click **Add user/group**
-5. Select user(s) and assign appropriate role
-6. Click **Assign**
-
-### 3. CouchDB Setup (Optional)
-
-#### Using Docker (Recommended):
-
-```bash
-# Pull CouchDB image
-docker pull couchdb:3
-
-# Run CouchDB container
-docker run -d \
-  --name blt-couchdb \
-  -p 5984:5984 \
-  -e COUCHDB_USER=admin \
-  -e COUCHDB_PASSWORD=password \
-  -v couchdb-data:/opt/couchdb/data \
-  couchdb:3
-```
-
-#### Manual Installation:
-
-1. Download CouchDB from [https://couchdb.apache.org/](https://couchdb.apache.org/)
-2. Install and start CouchDB
-3. Open Fauxton (CouchDB UI): [http://localhost:5984/_utils](http://localhost:5984/_utils)
-4. Create database: `blt_reports`
-5. Enable CORS:
-   ```bash
-   curl -X PUT http://admin:password@localhost:5984/_node/_local/_config/httpd/enable_cors -d '"true"'
-   curl -X PUT http://admin:password@localhost:5984/_node/_local/_config/cors/origins -d '"*"'
-   curl -X PUT http://admin:password@localhost:5984/_node/_local/_config/cors/credentials -d '"true"'
-   curl -X PUT http://admin:password@localhost:5984/_node/_local/_config/cors/methods -d '"GET, PUT, POST, HEAD, DELETE"'
-   curl -X PUT http://admin:password@localhost:5984/_node/_local/_config/cors/headers -d '"accept, authorization, content-type, origin, referer"'
-   ```
-
----
-
-## 🎮 Usage
-
-### Development Mode
-
-```bash
-# Start development server
 npm run dev
-
-# Open in browser
-# Navigate to http://localhost:3000
+# Opens at http://localhost:5173
 ```
 
-The app will:
-- Hot-reload on file changes
-- Show detailed error messages
-- Enable React DevTools
-- Use development Azure AD settings
-
-### Production Build
+### Build for production
 
 ```bash
-# Build for production
 npm run build
-
-# Preview production build
-npm run preview
+# Auto-increments patch version in package.json
+# Injects cache key into sw.js
+# Generates dist/version.json with buildId + deployedAt
 ```
 
-### Desktop Application
+### Preview production build locally
 
 ```bash
-# Build Electron app
-npm run electron:build
-
-# Development mode (Electron + hot reload)
-npm run electron:dev
+npx serve dist -l 3000
+# Must use 'dist' explicitly — never serve project root
 ```
-
-**Desktop builds will be in `dist-electron/` directory:**
-- Windows: `.exe` installer
-- macOS: `.dmg` installer
-- Linux: `.AppImage` or `.deb`
-
-### First-Time Setup Checklist
-
-After installation, complete these steps:
-
-- [ ] Configure `.env` file with Azure AD credentials
-- [ ] Test Azure AD login
-- [ ] Verify CouchDB connection (if using remote sync)
-- [ ] Assign user roles in Azure AD
-- [ ] Test report creation
-- [ ] Test screenshot capture
-- [ ] Test log file collection
-- [ ] Install PWA (optional)
-- [ ] Install desktop app (optional)
-- [ ] Configure background agent (optional)
 
 ---
 
-## 🔐 Role-Based Access Control
+## BLT Agent
 
-### Role Definitions
+The BLT Agent is a .NET 9 Windows Service running on `localhost:42080`. It provides:
 
-| Role | Description | Capabilities |
-|------|-------------|--------------|
-| **User** | Standard user | Create reports, view own reports |
-| **PowerUser** | Advanced user | User + export reports, delete reports |
-| **ITSupport** | IT support staff | PowerUser + view all users' reports, IT tools |
-| **Admin** | Administrator | ITSupport + clear all reports, system management |
+- Cross-browser sync (Chrome + Edge on the same workstation share data)
+- Log file collection from configured workstation paths
+- Screen capture relay
+- Bearer token authentication on all sync endpoints
 
-### Feature Permissions Matrix
+### Install
 
-| Feature | User | PowerUser | ITSupport | Admin |
-|---------|:----:|:---------:|:---------:|:-----:|
-| Create report | ✅ | ✅ | ✅ | ✅ |
-| View own reports | ✅ | ✅ | ✅ | ✅ |
-| Edit own report | ✅ | ✅ | ✅ | ✅ |
-| Delete own report | ❌ | ✅ | ✅ | ✅ |
-| View all reports | ❌ | ❌ | ✅ | ✅ |
-| Export reports | ❌ | ✅ | ✅ | ✅ |
-| Bulk operations | ❌ | ✅ | ✅ | ✅ |
-| Clear all reports | ❌ | ❌ | ❌ | ✅ |
-| System settings | ❌ | ❌ | ❌ | ✅ |
-
-### Testing Roles
-
-1. **User Role**:
-   - Buttons show 🔒 lock icons
-   - Export/Delete disabled
-   - No "All Reports" tab
-
-2. **PowerUser Role**:
-   - Export button enabled
-   - Delete button enabled
-   - Still only see own reports
-
-3. **ITSupport Role**:
-   - "All Reports" tab visible
-   - Can toggle between own/all reports
-   - See all users' email addresses
-
-4. **Admin Role**:
-   - All features enabled
-   - "Clear All" button unlocked
-   - Full system access
-
----
-
-## 🐛 Troubleshooting
-
-### Common Issues
-
-#### 1. Azure AD Login Fails
-
-**Problem**: "AADSTS50011: The reply URL specified does not match"
-
-**Solution**:
-```bash
-# Check redirect URI in .env matches Azure AD
-VITE_AZURE_AD_REDIRECT_URI=http://localhost:3000
-
-# In Azure Portal, verify redirect URI is exactly:
-# http://localhost:3000 (no trailing slash!)
+```powershell
+# Run as Administrator from BLT.Agent-v2 folder
+.\Install-BLTAgent.ps1
 ```
 
-#### 2. Service Worker Not Updating
+The installer:
+1. Scaffolds a clean .NET 9 project at `C:\BLTBuild\`
+2. Patches `.csproj` for self-contained `win-x64` publish (no runtime dependency)
+3. Builds and publishes
+4. Installs as Windows Service with `LocalSystem` account
+5. Grants HTTP port ACL for `localhost:42080`
+6. Creates `C:\ProgramData\BLT\` with correct permissions
+7. Starts the service and verifies via `/health`
 
-**Problem**: Changes not reflecting in PWA
+### Uninstall
 
-**Solution**:
-```bash
-# Clear cache and refresh
-# Chrome: DevTools > Application > Clear Storage > Clear site data
+```powershell
+.\Install-BLTAgent.ps1 -Uninstall
+```
 
-# Or force update in code
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then(function(registrations) {
-    for(let registration of registrations) {
-      registration.unregister()
+### Data location
+
+```
+C:\ProgramData\BLT\
+  └── sync.db          # SQLite — all sync records, browser registry, changelog
+```
+
+### Key endpoints
+
+| Endpoint | Auth | Description |
+|---|---|---|
+| `GET /health` | None | Liveness check |
+| `GET /api/token` | localhost only | Fetch Bearer token |
+| `POST /api/sync/register` | Bearer | Register browser with agent |
+| `POST /api/sync/push` | Bearer | Push records from browser to agent |
+| `POST /api/sync/pull` | Bearer | Pull new records since last seq |
+| `GET /api/sync/browsers` | Bearer | List registered browsers |
+| `GET /api/sync/changelog` | Bearer | Audit log of all sync activity |
+| `GET /api/log-paths` | Bearer | List watched log directories |
+| `GET /api/collect-logs` | Bearer | Trigger immediate log collection |
+
+### Monitor live sync activity
+
+```powershell
+$token = (Invoke-RestMethod http://localhost:42080/api/token).token
+$lastSeen = 0
+while ($true) {
+    $log = Invoke-RestMethod "http://localhost:42080/api/sync/changelog?since=$lastSeen&limit=10" `
+           -Headers @{ Authorization = "Bearer $token" }
+    if ($log.rows.Count -gt 0) {
+        $log.rows | ForEach-Object {
+            Write-Host "[$($_.timestamp)] $($_.operation.ToUpper().PadRight(8)) browser=$($_.browserId)"
+        }
+        $lastSeen = ($log.rows | Measure-Object seq -Maximum).Maximum
     }
-  })
+    Start-Sleep -Seconds 3
 }
 ```
 
-#### 3. CouchDB Sync Not Working
+---
 
-**Problem**: "Sync paused" or "Sync error"
+## Authentication & RBAC
 
-**Solution**:
-```bash
-# Check CORS settings
-curl http://localhost:5984/_node/_local/_config/httpd/enable_cors
-# Should return: "true"
+BLT uses Azure AD SSO via MSAL. Four roles control feature visibility:
 
-# Check CouchDB is running
-curl http://localhost:5984/
-# Should return CouchDB version info
+| Role | Permissions |
+|---|---|
+| `User` | Create reports, view own reports |
+| `PowerUser` | + Export to JIRA, delete own reports |
+| `ITSupport` | + View all users' reports |
+| `Admin` | + Manage templates, clear data, full access |
 
-# Verify database exists
-curl http://admin:password@localhost:5984/blt_reports
-# Should return database info, not 404
+Configure in `src/config/authConfig.js`:
+
+```javascript
+export const msalConfig = {
+  auth: {
+    clientId:    'YOUR_CLIENT_ID',
+    authority:   'https://login.microsoftonline.com/YOUR_TENANT_ID',
+    redirectUri: window.location.origin
+  }
+};
 ```
+
+### Disable auth for local testing
+
+Replace `AuthContext.jsx` with a mock user — see `DISABLE_AUTH_FOR_TESTING.md`.
+
+---
+
+## Sync Engine
+
+The sync engine (`syncManager.js`) implements a custom delta push/pull protocol between the PWA and BLT Agent. It is **not** PouchDB/CouchDB sync — it is a lightweight JSON protocol over HTTP.
+
+### How it works
+
+```
+PWA (Dexie.js IndexedDB)
+      ↓ POST /api/sync/push  { browserId, records[] }
+BLT Agent (SQLite sync.db)
+      ↑ POST /api/sync/pull  { browserId, sinceSeq }
+```
+
+- Push: sends pending local records (reports, screenshots, log files) to agent
+- Pull: fetches all records with `seq > sinceSeq` — delta only, never full sync
+- Conflict resolution: Last-Write-Wins based on `updatedAt` timestamp
+- Interval: every 10 seconds, with exponential backoff on failure (5s → 60s)
+- Max failures: 5 consecutive failures triggers a 2-minute pause
+
+### Token authentication
+
+The agent generates a random token on startup. The PWA fetches it from `/api/token` (localhost-only endpoint) and caches it in memory. On any 401 response the token is cleared and re-fetched automatically — handles agent restarts transparently.
+
+---
+
+## PWA Version Update System
+
+BLT implements a six-layer cache busting strategy ensuring no workstation silently runs a stale version.
+
+### How a version update flows
+
+```
+1. Developer runs: npm run build
+      ↓
+2. generate-version.cjs auto-bumps patch version in package.json
+   1.0.4 → 1.0.5 (no manual edit required)
+      ↓
+3. vite.config.js plugin:
+   - Injects blt-cache-1.0.5-{timestamp} into dist/sw.js
+   - Generates dist/version.json with version, buildId, deployedAt
+      ↓
+4. CI/CD deploys dist/ to Azure App Service
+   web.config / staticwebapp.config.json ensures:
+   - index.html, sw.js, version.json → Cache-Control: no-store
+   - /assets/* → Cache-Control: immutable, max-age=31536000
+      ↓
+5. User's browser detects update via two parallel paths:
+   Path A — updateManager polls sw.js every 5 min (SW byte change)
+   Path B — versionManager polls version.json every 5 min (buildId mismatch)
+      ↓
+6. Update banner appears → user clicks "Update Now"
+   OR forceReload: true → 30-second countdown → auto reload
+      ↓
+7. SW unregistered + all caches cleared + window.location.reload()
+   Fresh load → new SW registered → new blt-cache-1.0.5-xxx created
+```
+
+### Force-reload all 5,000 sessions (ops)
+
+No redeployment needed. Edit `dist/version.json` on App Service:
+
+```json
+{
+  "forceReload": true
+}
+```
+
+All active sessions auto-reload within 5 minutes.
+
+### Build commands
+
+| Command | Effect |
+|---|---|
+| `npm run build` | Patch bump: `1.0.4 → 1.0.5` |
+| `npm run build:minor` | Minor bump: `1.0.5 → 1.1.0` |
+| `npm run build:major` | Major bump: `1.1.0 → 2.0.0` |
+| `npm run build:force` | Patch bump + `forceReload: true` |
+
+### Debug in browser console
+
+```javascript
+// Check current version state
+window.__BLT_DEBUG__.versionManager.getCurrentVersion()
+window.__BLT_DEBUG__.versionManager.getLatestVersion()
+window.__BLT_DEBUG__.versionManager.isUpdateAvailable()
+
+// Force check right now
+await window.__BLT_DEBUG__.checkForUpdates()
+
+// Force update (clears SW + caches + reloads)
+await window.__BLT_DEBUG__.forceUpdate()
+
+// Check cache status
+await window.__BLT_DEBUG__.getCacheStatus()
+```
+
+---
+
+## JIRA Integration
+
+JIRA credentials are stored centrally in the BLT JIRA Service (Azure App Service). No JIRA credentials touch user workstations.
+
+### Export flow
+
+```
+User selects report → clicks "Export to JIRA"
+      ↓
+BLT Agent packages report + screenshots + log files
+      ↓
+POST https://<jira-service>/api/export
+  Authorization: Bearer <Azure AD token>
+  Body: { report, attachments[] }
+      ↓
+BLT JIRA Service → JIRA Cloud REST API
+  Creates ticket + uploads attachments
+      ↓
+Returns JIRA issue key → displayed in PWA
+```
+
+---
+
+## Deployment
+
+### Azure App Service (React PWA)
+
+**Linux App Service with Node.js:**
+
+```javascript
+// server.js — Express static server
+const express = require('express');
+const path    = require('path');
+const app     = express();
+
+const NO_CACHE = ['/', '/index.html', '/sw.js', '/version.json', '/manifest.json'];
+
+app.use((req, res, next) => {
+  if (NO_CACHE.some(p => req.path === p)) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  } else if (req.path.startsWith('/assets/')) {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  }
+  next();
+});
+
+app.use(express.static(path.join(__dirname, 'dist')));
+app.get('*', (req, res) =>
+  res.sendFile(path.join(__dirname, 'dist', 'index.html'))
+);
+
+app.listen(process.env.PORT || 3000);
+```
+
+**Azure Static Web Apps — use `staticwebapp.config.json`:**
+
+```json
+{
+  "routes": [
+    { "route": "/index.html",  "headers": { "Cache-Control": "no-store" } },
+    { "route": "/sw.js",       "headers": { "Cache-Control": "no-store" } },
+    { "route": "/version.json","headers": { "Cache-Control": "no-store" } },
+    { "route": "/assets/*",    "headers": { "Cache-Control": "public, max-age=31536000, immutable" } },
+    { "route": "/*",           "rewrite": "/index.html" }
+  ]
+}
+```
+
+**Windows App Service + IIS — use `public/web.config`** (already included in repo).
+
+### Azure DevOps Pipeline
+
+```yaml
+trigger:
+  - main
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '20.x'
+
+  - script: npm ci
+    displayName: 'Install dependencies'
+
+  - script: node scripts/generate-version.cjs --notes "$(Build.SourceVersionMessage)"
+    displayName: 'Auto-bump version'
+
+  - script: npm run build
+    displayName: 'Build PWA'
+    env:
+      NODE_ENV: production
+
+  - script: |
+      git config user.email "devops@company.com"
+      git config user.name "Azure DevOps"
+      git add package.json public/version.json
+      git diff --staged --quiet || git commit -m "chore: auto-bump to $(node -p "require('./package.json').version")"
+      git push
+    displayName: 'Commit version bump'
+
+  - task: AzureWebApp@1
+    inputs:
+      azureSubscription: '<service-connection>'
+      appName: '<app-service-name>'
+      package: 'dist/'
+```
+
+---
+
+## Environment Variables
+
+Create `.env.local` in the project root:
+
+```env
+# Azure AD
+VITE_AAD_CLIENT_ID=your-client-id
+VITE_AAD_TENANT_ID=your-tenant-id
+
+# BLT JIRA Service
+VITE_JIRA_SERVICE_URL=https://your-jira-service.azurewebsites.net
+
+# Remote sync (leave blank — agent handles sync on localhost:42080)
+VITE_COUCHDB_URL=
+```
+
+---
+
+## Scripts Reference
+
+| Script | Description |
+|---|---|
+| `npm run dev` | Start Vite dev server on port 5173 |
+| `npm run build` | Production build with auto patch bump |
+| `npm run build:minor` | Production build with minor version bump |
+| `npm run build:major` | Production build with major version bump |
+| `npm run build:force` | Production build + forceReload flag set |
+| `npm run preview` | Preview production build |
+| `npm run electron` | Launch Electron desktop app |
+| `npm run electron:dev` | Dev mode with Electron + Vite HMR |
+| `npm run electron:build` | Build Electron installer |
+
+---
+
+## Troubleshooting
+
+### BLT Agent service fails to start
+
+```powershell
+# Check the real error
+Get-EventLog -LogName Application -Source ".NET Runtime" -Newest 5 | Format-List Message
+
+# Most common fix — ensure self-contained publish
+# Re-run: .\Install-BLTAgent.ps1
+```
+
+Common causes:
+- **Framework-dependent publish** — installer now builds self-contained `win-x64` automatically
+- **Port ACL missing** — installer runs `netsh http add urlacl url=http://+:42080/`
+- **Working directory** — agent sets working dir to exe location on startup
+
+### PWA shows stale version after deployment
+
+```javascript
+// Force full reset in browser console
+const regs = await navigator.serviceWorker.getRegistrations();
+await Promise.all(regs.map(r => r.unregister()));
+const keys = await caches.keys();
+await Promise.all(keys.map(k => caches.delete(k)));
+location.reload();
+```
+
+### Sync returns 401 Unauthorized
+
+The agent token rotated (service restarted). The sync engine auto-retries once — if still failing:
+
+```javascript
+// Verify token endpoint is reachable
+const r = await fetch('http://localhost:42080/api/token');
+console.log(await r.json());
+```
+
+### `__SW_CACHE_VERSION__` still showing in Cache Storage
+
+The `serve` command is pointing at the project root instead of `dist/`:
+
+```bash
+# Wrong
+npx serve -l 3000
+
+# Correct
+npx serve dist -l 3000
+```
+
+Also verify `vite.config.js` uses `replaceAll` not `replace`:
+
+```javascript
+swContent = swContent.replaceAll('__SW_CACHE_VERSION__', CACHE_KEY);
+```
+
+### CORS errors from localhost:3001
+
+`backendClient.js` has been redirected to BLT Agent on `localhost:42080`. Ensure you are using the updated `backendClient.js` and rebuild.
